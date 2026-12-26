@@ -1,0 +1,189 @@
+{
+  "scenario": {
+    "battery": {
+      "capacity": 240,
+      "power": 80,
+      "efficiency": 0.9,
+      "wear": 0.12,
+      "minSoc": 0.1,
+      "maxSoc": 0.9
+    },
+    "hours": [
+      {
+        "load": 138,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 141,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 129,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 125,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 125,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 127,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 134,
+        "pv": 2,
+        "price": 0.33
+      },
+      {
+        "load": 135,
+        "pv": 12,
+        "price": 0.33
+      },
+      {
+        "load": 148,
+        "pv": 27,
+        "price": 0.72
+      },
+      {
+        "load": 163,
+        "pv": 48,
+        "price": 0.72
+      },
+      {
+        "load": 167,
+        "pv": 63,
+        "price": 1.16
+      },
+      {
+        "load": 164,
+        "pv": 75,
+        "price": 1.16
+      },
+      {
+        "load": 157,
+        "pv": 83,
+        "price": 0.72
+      },
+      {
+        "load": 156,
+        "pv": 79,
+        "price": 0.72
+      },
+      {
+        "load": 162,
+        "pv": 67,
+        "price": 0.72
+      },
+      {
+        "load": 166,
+        "pv": 48,
+        "price": 0.72
+      },
+      {
+        "load": 164,
+        "pv": 29,
+        "price": 0.72
+      },
+      {
+        "load": 170,
+        "pv": 12,
+        "price": 1.28
+      },
+      {
+        "load": 172,
+        "pv": 2,
+        "price": 1.28
+      },
+      {
+        "load": 176,
+        "pv": 0,
+        "price": 1.28
+      },
+      {
+        "load": 185,
+        "pv": 0,
+        "price": 1.28
+      },
+      {
+        "load": 178,
+        "pv": 0,
+        "price": 0.72
+      },
+      {
+        "load": 155,
+        "pv": 0,
+        "price": 0.72
+      },
+      {
+        "load": 142,
+        "pv": 0,
+        "price": 0.33
+      }
+    ]
+  },
+  "intensity": [
+    0.78,
+    0.77,
+    0.75,
+    0.74,
+    0.73,
+    0.68,
+    0.61,
+    0.54,
+    0.49,
+    0.4,
+    0.32,
+    0.27,
+    0.23,
+    0.22,
+    0.25,
+    0.34,
+    0.41,
+    0.5,
+    0.62,
+    0.65,
+    0.61,
+    0.56,
+    0.62,
+    0.74
+  ],
+  "parallel": 2,
+  "objective": "carbon",
+  "carbonPrice": 260,
+  "jobs": [
+    {
+      "id": "train",
+      "name": "光伏预测训练",
+      "earliest": 0,
+      "deadline": 22,
+      "duration": 6,
+      "power": 82
+    },
+    {
+      "id": "render",
+      "name": "三维渲染",
+      "earliest": 5,
+      "deadline": 23,
+      "duration": 3,
+      "power": 46
+    },
+    {
+      "id": "backup",
+      "name": "数据归档",
+      "earliest": 15,
+      "deadline": 24,
+      "duration": 2,
+      "power": 28
+    }
+  ]
+}

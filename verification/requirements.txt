@@ -1,0 +1,3 @@
+# Reference environment for the independent oracle. The teaching script uses only the standard library.
+numpy==2.5.5
+scipy==1.18.1

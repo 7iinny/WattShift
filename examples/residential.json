@@ -1,0 +1,173 @@
+{
+  "scenario": {
+    "battery": {
+      "capacity": 240,
+      "power": 80,
+      "efficiency": 0.9,
+      "wear": 0.12,
+      "minSoc": 0.1,
+      "maxSoc": 0.9
+    },
+    "hours": [
+      {
+        "load": 29,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 28,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 26,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 24,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 26,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 32,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 53,
+        "pv": 3,
+        "price": 0.33
+      },
+      {
+        "load": 68,
+        "pv": 15,
+        "price": 0.33
+      },
+      {
+        "load": 50,
+        "pv": 34,
+        "price": 0.72
+      },
+      {
+        "load": 46,
+        "pv": 61,
+        "price": 0.72
+      },
+      {
+        "load": 45,
+        "pv": 79,
+        "price": 1.16
+      },
+      {
+        "load": 46,
+        "pv": 95,
+        "price": 1.16
+      },
+      {
+        "load": 59,
+        "pv": 105,
+        "price": 0.72
+      },
+      {
+        "load": 61,
+        "pv": 100,
+        "price": 0.72
+      },
+      {
+        "load": 51,
+        "pv": 85,
+        "price": 0.72
+      },
+      {
+        "load": 48,
+        "pv": 60,
+        "price": 0.72
+      },
+      {
+        "load": 54,
+        "pv": 36,
+        "price": 0.72
+      },
+      {
+        "load": 76,
+        "pv": 15,
+        "price": 1.28
+      },
+      {
+        "load": 118,
+        "pv": 3,
+        "price": 1.28
+      },
+      {
+        "load": 141,
+        "pv": 0,
+        "price": 1.28
+      },
+      {
+        "load": 128,
+        "pv": 0,
+        "price": 1.28
+      },
+      {
+        "load": 110,
+        "pv": 0,
+        "price": 0.72
+      },
+      {
+        "load": 83,
+        "pv": 0,
+        "price": 0.72
+      },
+      {
+        "load": 46,
+        "pv": 0,
+        "price": 0.33
+      }
+    ]
+  },
+  "intensity": [
+    0.78,
+    0.77,
+    0.75,
+    0.74,
+    0.73,
+    0.68,
+    0.61,
+    0.54,
+    0.49,
+    0.4,
+    0.32,
+    0.27,
+    0.23,
+    0.22,
+    0.25,
+    0.34,
+    0.41,
+    0.5,
+    0.62,
+    0.65,
+    0.61,
+    0.56,
+    0.62,
+    0.74
+  ],
+  "parallel": 1,
+  "objective": "cost",
+  "carbonPrice": 260,
+  "jobs": [
+    {
+      "id": "render",
+      "name": "三维渲染",
+      "earliest": 8,
+      "deadline": 22,
+      "duration": 4,
+      "power": 65
+    }
+  ]
+}

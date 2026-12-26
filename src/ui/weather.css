@@ -1,0 +1,212 @@
+.weather-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  padding-block: 4px 9px;
+}
+.weather-bar,
+.weather-bar h3,
+.factors,
+.sun-bars,
+.sun-bars > div,
+.regret button,
+.small-job,
+.experiment .panel-title h2 span,
+.weather-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.weather-bar,
+.small-job,
+.weather-result {
+  justify-content: space-between;
+}
+.weather-bar {
+  margin-bottom: 14px;
+}
+.weather-bar h3 svg {
+  color: var(--primary);
+}
+.weather-grid > div:first-child .weather-bar h3 svg {
+  color: var(--sun);
+}
+.weather-bar > b {
+  color: var(--accent);
+  font-size: 18px;
+}
+.factors {
+  gap: 6px;
+}
+.factors button {
+  flex: 1;
+  font-size: 13px;
+  height: 33px;
+  border-radius: 8px;
+  background: var(--subtle);
+  font-weight: 550;
+  color: var(--dim);
+}
+.factors [aria-pressed='true'] {
+  color: white;
+  background: #604de4;
+}
+.factors button:hover:not(:disabled),
+.regret button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.sun-bars {
+  position: relative;
+  align-items: stretch;
+  gap: 3px;
+  height: 105px;
+  border-bottom: 1px solid var(--grid);
+  margin: 12px 0 34px;
+  background-image: linear-gradient(to top, var(--grid) 1px, transparent 1px);
+  background-size: 100% 33.33%;
+}
+.sun-bars > div {
+  position: relative;
+  flex: 1;
+  gap: 2px;
+  align-items: flex-end;
+}
+.sun-bars i {
+  flex: 1;
+  display: block;
+  background: var(--slate-8);
+  border-radius: 3px 3px 0 0;
+}
+.sun-bars i + i {
+  background: var(--sun);
+}
+.sun-bars small {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  font-size: 11px;
+}
+.sun-bars > small {
+  left: auto;
+  right: 0;
+}
+.weather-grid .legend {
+  flex-wrap: wrap;
+}
+.regret {
+  display: grid;
+  gap: 5px;
+}
+.regret button {
+  padding: 5px 11px;
+  border-radius: 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.regret button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.regret button span {
+  width: 40px;
+  text-align: right;
+}
+.regret button b {
+  min-width: 5.5em;
+  text-align: right;
+}
+.regret button > i {
+  flex: 1;
+  height: 11px;
+  background: var(--subtle);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.regret button > i > i {
+  display: block;
+  border-radius: 4px;
+  background: var(--primary);
+  height: 100%;
+}
+.weather-result {
+  margin: 14px 0 10px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.weather-result b {
+  font-size: 23px;
+  color: var(--text);
+  letter-spacing: -0.03em;
+}
+.experiment .panel-title h2 span {
+  font-size: 13px;
+  justify-content: center;
+  height: 26px;
+  width: 26px;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 8px;
+}
+.experiment:nth-child(2) .panel-title h2 span {
+  background: var(--mint);
+  color: var(--green);
+}
+.small-job {
+  gap: 6px;
+  border-top: 1px solid var(--edge);
+  padding: 8px 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.small-job b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.small-job span {
+  font-weight: 570;
+  white-space: nowrap;
+}
+@media (max-width: 835px) {
+  .weather-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .weather-result {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .sun-bars > div {
+    gap: 1px;
+  }
+  .factors {
+    gap: 4px;
+  }
+  .factors button,
+  .regret button {
+    font-size: 12px;
+  }
+  .weather-grid .legend {
+    gap: 8px;
+  }
+  .weather-grid .legend span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 548px) {
+  .weather-bar h3 {
+    font-size: 14px;
+  }
+  .regret button {
+    padding: 6px;
+    gap: 8px;
+  }
+  .weather-grid .legend span {
+    gap: 4px;
+  }
+}
+
+.stress-report {
+  display: flex;
+  margin-top: 9px;
+  justify-self: start;
+}

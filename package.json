@@ -1,0 +1,40 @@
+{
+  "name": "wattshift",
+  "version": "1.0.0",
+  "description": "Plan flexible compute jobs with solar and battery storage. Compare operating cost, peak imports and grid emissions.",
+  "repository": "https://github.com/7iinny/WattShift",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build --base ./ && node scripts/offline.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node tests/browser.mjs",
+    "test:layout": "node tests/layout.mjs",
+    "solve": "node scripts/solve.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "5.3.1",
+    "@radix-ui/colors": "3.0.0",
+    "d3-shape": "3.2.1",
+    "lucide-react": "0.562.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/d3-shape": "3.2.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.66.0",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

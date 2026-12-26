@@ -1,0 +1,189 @@
+{
+  "scenario": {
+    "battery": {
+      "capacity": 240,
+      "power": 80,
+      "efficiency": 0.9,
+      "wear": 0.12,
+      "minSoc": 0.1,
+      "maxSoc": 0.9
+    },
+    "hours": [
+      {
+        "load": 36,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 32,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 30,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 30,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 33,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 38,
+        "pv": 0,
+        "price": 0.33
+      },
+      {
+        "load": 55,
+        "pv": 5,
+        "price": 0.33
+      },
+      {
+        "load": 88,
+        "pv": 26,
+        "price": 0.33
+      },
+      {
+        "load": 115,
+        "pv": 59,
+        "price": 0.72
+      },
+      {
+        "load": 128,
+        "pv": 107,
+        "price": 0.72
+      },
+      {
+        "load": 132,
+        "pv": 139,
+        "price": 1.16
+      },
+      {
+        "load": 127,
+        "pv": 167,
+        "price": 1.16
+      },
+      {
+        "load": 102,
+        "pv": 184,
+        "price": 0.72
+      },
+      {
+        "load": 104,
+        "pv": 176,
+        "price": 0.72
+      },
+      {
+        "load": 121,
+        "pv": 149,
+        "price": 0.72
+      },
+      {
+        "load": 138,
+        "pv": 106,
+        "price": 0.72
+      },
+      {
+        "load": 144,
+        "pv": 64,
+        "price": 0.72
+      },
+      {
+        "load": 162,
+        "pv": 27,
+        "price": 1.28
+      },
+      {
+        "load": 155,
+        "pv": 5,
+        "price": 1.28
+      },
+      {
+        "load": 135,
+        "pv": 0,
+        "price": 1.28
+      },
+      {
+        "load": 111,
+        "pv": 0,
+        "price": 1.28
+      },
+      {
+        "load": 82,
+        "pv": 0,
+        "price": 0.72
+      },
+      {
+        "load": 59,
+        "pv": 0,
+        "price": 0.72
+      },
+      {
+        "load": 44,
+        "pv": 0,
+        "price": 0.33
+      }
+    ]
+  },
+  "intensity": [
+    0.78,
+    0.77,
+    0.75,
+    0.74,
+    0.73,
+    0.68,
+    0.61,
+    0.54,
+    0.49,
+    0.4,
+    0.32,
+    0.27,
+    0.23,
+    0.22,
+    0.25,
+    0.34,
+    0.41,
+    0.5,
+    0.62,
+    0.65,
+    0.61,
+    0.56,
+    0.62,
+    0.74
+  ],
+  "parallel": 2,
+  "objective": "cost",
+  "carbonPrice": 260,
+  "jobs": [
+    {
+      "id": "train",
+      "name": "光伏预测训练",
+      "earliest": 2,
+      "deadline": 15,
+      "duration": 4,
+      "power": 45
+    },
+    {
+      "id": "render",
+      "name": "三维渲染",
+      "earliest": 8,
+      "deadline": 21,
+      "duration": 5,
+      "power": 65
+    },
+    {
+      "id": "flow",
+      "name": "电池热仿真",
+      "earliest": 13,
+      "deadline": 24,
+      "duration": 3,
+      "power": 38
+    }
+  ]
+}

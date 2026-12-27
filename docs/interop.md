@@ -2,6 +2,16 @@
 
 [数据字典与命令行 · Files and CLI](formats.md)
 
+## 串联组回放与重排 · PackReplay
+
+1. 选 **导出 → 发送到 PackReplay**。即使正在查看其他方案，也发送联合优化的 24 小时指令。在线只传重排所需的输入、已替换任务名和编号的任务参数、联合开工时刻、成本、逐时充放电和已有的原始组参数。离线选 **完整计算结果**，在 [PackReplay](https://7iinny.github.io/PackReplay/) 导入 `WattShift-result.json`。
+2. 在 PackReplay 设置组差异，选 **交回 WattShift**。新页面先预览，确认应用后重新求解。离线可导入 `WattShift-from-PackReplay.json`，也可在本仓库运行 `node scripts/solve.mjs WattShift-from-PackReplay.json`。
+3. 再发回 PackReplay 或下载完整结果，核对能否执行。可选的 `study.packReplay` 只保存电池包、各组容量与初始 SOC、原单组上下限。求解器按 `scenario.battery` 调度，不会再次降额。若在设置中改动容量、最低 SOC 或把上限提高到原单组边界之外，旧组参数随之解除关联。[三站复算步骤](https://github.com/7iinny/PackReplay/blob/main/docs/interop.md)
+
+Use **Export → Send to PackReplay** for joint dispatch with job names and IDs replaced. Numeric profiles remain in the transfer. For file exchange, download **Full results**. After importing a revised study, confirm the preview and export the newly optimized plan. The optional `packReplay` metadata preserves the original group limits for the next replay. The optimizer only reads the grid-side battery limits.
+
+## 双站命令行核对 · Command-line cross-check
+
 把 WattShift 与 [EnergyStorageLab](https://github.com/7iinny/EnergyStorageLab) 两份源码放在同一父目录。使用 Node.js 24+，在 WattShift 根目录运行。脚本只读本地文件，直接调用两个项目的 TypeScript 核心和命令行，无需安装前端依赖。
 
 Place both checkouts side by side. From WattShift, run the following with Node.js 24+. The check uses both local engines and CLIs without installing browser dependencies.

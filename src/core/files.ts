@@ -1,6 +1,7 @@
 import type { Study, Job, Plan, Solution, PlanKey, Scenario, Hour, Task, Battery } from './types.ts'
 import { validateStudy, evaluate } from './planner.ts'
 import { syntheticFactors, siteHours } from './presets.ts'
+import { parseContext } from './replayContext.ts'
 
 export type Translator = (zh: string, en: string) => string
 const english: Translator = (_, en) => en
@@ -44,6 +45,19 @@ function clean(raw: Study, t: Translator): Study {
       throw Error(t('任务名或编号含无效字符。', 'Invalid characters in job name or ID.'))
     return { id, name, earliest, deadline, power, duration, ...(fixed != null ? { fixed } : {}) }
   })
+  let packReplay: Study['packReplay']
+  if (raw.packReplay !== undefined) {
+    try {
+      packReplay = parseContext(raw.packReplay, scenario.battery)
+    } catch {
+      throw Error(
+        t(
+          'PackReplay 的组参数与调度条件不匹配。',
+          'Invalid PackReplay group settings for this study.',
+        ),
+      )
+    }
+  }
   return {
     scenario: { hours: copyHours(scenario.hours), battery: copyBattery(scenario.battery) },
     intensity: [...intensity],
@@ -51,6 +65,23 @@ function clean(raw: Study, t: Translator): Study {
     parallel,
     objective,
     carbonPrice,
+    ...(packReplay ? { packReplay } : {}),
+  }
+}
+
+/** Strip private job labels and omit unrelated branches of the full solver output. */
+export function replayProfile(study: Study, solution: Solution) {
+  const inputs = clean(study, english)
+  inputs.jobs.forEach((job, i) => {
+    job.id = 'job-' + (i + 1)
+    job.name = 'Job ' + (i + 1)
+  })
+  const { starts, cost, simulation } = solution.plans.joint
+  const rows = simulation.rows.map(({ hour, charge, discharge }) => ({ hour, charge, discharge }))
+  return {
+    version: 1,
+    study: inputs,
+    solution: { plans: { joint: { starts: [...starts], cost, simulation: { rows } } } },
   }
 }
 

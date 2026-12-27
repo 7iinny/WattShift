@@ -1,4 +1,5 @@
 import type { Scenario, Task, Simulation } from './eslab/types.ts'
+import type { ReplayContext } from './replayContext.ts'
 export type { Scenario, Task, Simulation, Summary, Battery, Hour, Row } from './eslab/types.ts'
 
 export type Objective = 'cost' | 'carbon' | 'blended'
@@ -19,6 +20,8 @@ export interface Study {
   objective: Objective
   /** CNY per tonne of CO₂e. */
   carbonPrice: number
+  /** Original group settings survive a replan, but never affect the solver. */
+  packReplay?: ReplayContext
 }
 
 export interface Candidate {

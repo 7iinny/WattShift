@@ -19,6 +19,7 @@ import {
   parseJSON,
   inputsCSV,
   resultJSON,
+  replayProfile,
   ledgerCSV,
   scanCSV,
   labProfile,
@@ -28,6 +29,7 @@ import {
   jsonLimit,
 } from '../core/files.ts'
 import { sendProfile } from '../bridge.ts'
+import { isHosted, transfer } from '../packLink.ts'
 import {
   download,
   fmt,
@@ -49,6 +51,25 @@ export const labURL = 'https://7iinny.github.io/EnergyStorageLab/#wattshift'
 const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n'
 export function Exports(p: EditProps & { warning?: string }) {
   const { study, t, en, plan, solution, planKey, close, open } = p
+  const [sending, setSending] = useState(false)
+  const [message, notify] = useState('')
+  async function sendReplay() {
+    setSending(true)
+    notify('')
+    try {
+      await transfer('wattshift', 'replay', replayProfile(study, solution))
+      notify(t('联合计划已送到 PackReplay。', 'Joint plan received by PackReplay.'))
+    } catch {
+      notify(
+        t(
+          '未能送达，请下载“完整计算结果”并在 PackReplay 导入。',
+          'Transfer failed. Download Full results and import them in PackReplay.',
+        ),
+      )
+    } finally {
+      setSending(false)
+    }
+  }
   const options = [
     {
       icon: FileChartColumn,
@@ -101,10 +122,36 @@ export function Exports(p: EditProps & { warning?: string }) {
     <Modal title={t('导出实验', 'Export study')} close={close} t={t}>
       <div className="modal-body opt-list">
         {p.warning && <div className="note">{p.warning}</div>}
+        {isHosted('wattshift') && (
+          <button className="download-row" disabled={sending} onClick={sendReplay}>
+            <Link2 />
+            <span>
+              <b>
+                {sending
+                  ? t('连接中…', 'Connecting…')
+                  : t('发送到 PackReplay', 'Send to PackReplay')}
+              </b>
+              <small>
+                {t(
+                  '实验输入与联合计划，隐去任务名和编号',
+                  'Inputs and joint plan with anonymous job labels',
+                )}
+              </small>
+            </span>
+            <span className="badge">24 h</span>
+            <ArrowUpRight />
+          </button>
+        )}
+        {message && (
+          <p className="note" role="status">
+            {message}
+          </p>
+        )}
         {options.map(({ label, desc, icon: Icon, ext, save }) => (
           <button
             key={label}
             className="download-row"
+            data-testid="file-export"
             onClick={() => {
               save()
               close()
@@ -225,7 +272,9 @@ export function Imports(p: EditProps & { incoming: Dataset | null }) {
         next
           ? lab
             ? t('预览 EnergyStorageLab 场景', 'Review EnergyStorageLab profile')
-            : t('预览数据', 'Review inputs')
+            : next.packReplay || incoming?.source === 'native'
+              ? t('预览 PackReplay 调度条件', 'Review PackReplay inputs')
+              : t('预览数据', 'Review inputs')
           : t('导入实验', 'Import study')
       }
       close={close}
@@ -338,6 +387,23 @@ export function Imports(p: EditProps & { incoming: Dataset | null }) {
                 </label>
               )}
               <Review s={next} t={t} />
+              {next.packReplay && (
+                <p className="note">
+                  {next.packReplay.pack.inferred &&
+                    t(
+                      '串并联数从额定容量推算，未提供直流效率。',
+                      'Topology inferred from nameplate capacity. DC efficiency is unknown. ',
+                    )}
+                  {t('原单组 SOC 范围', 'Original group SOC')} {short(100 * next.packReplay.minSoc)}
+                  %–{short(100 * next.packReplay.maxSoc)}%{' · '}
+                  {t('本次调度上限', 'Dispatch ceiling')}{' '}
+                  {short(100 * next.scenario.battery.maxSoc)}%{t('。', '. ')}
+                  {t(
+                    '重排后通过“导出实验”把联合计划发回 PackReplay。',
+                    'Use Export to return the new joint plan to PackReplay.',
+                  )}
+                </p>
+              )}
               {source === 'csv' && (
                 <div className="note csv-preview">
                   <b>{t('核对首行 00:00', 'Check the first row · 00:00')}</b>

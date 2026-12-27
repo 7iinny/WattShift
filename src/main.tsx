@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import { version } from '../package.json'
 import { receiveProfile } from './bridge.ts'
+import { listen } from './packLink.ts'
 import { parseData, planKeys, type Dataset } from './core/files.ts'
 import { solve } from './core/planner.ts'
 import { preset, presets, type Preset } from './core/presets.ts'
@@ -169,6 +170,22 @@ function App() {
       }),
     [],
   )
+  useEffect(
+    () =>
+      listen('wattshift', (_, raw) => {
+        try {
+          const next = parseData(raw, t)
+          if (next.source !== 'native') throw Error(t('需要调度输入。', 'Expected study inputs.'))
+          setIncoming(next)
+          fail('')
+          setPanel('input')
+        } catch (error) {
+          notify(userMessage(error, t))
+          throw error
+        }
+      }),
+    [],
+  )
   useEffect(() => {
     document.documentElement.lang = en ? 'en' : 'zh-CN'
     document.documentElement.classList.toggle('dark', dark)
@@ -215,6 +232,19 @@ function App() {
     notify('')
     setBusy(true)
     try {
+      // Editing the battery can detach it from the imported physical pack.
+      // Keep previous history immutable and avoid exporting an obsolete window.
+      const context = next.packReplay
+      const b = next.scenario.battery
+      if (
+        context &&
+        (Math.abs(context.pack.capacityKWh - b.capacity) > 1e-9 ||
+          context.minSoc !== b.minSoc ||
+          context.maxSoc < b.maxSoc)
+      ) {
+        next = { ...next }
+        delete next.packReplay
+      }
       const result = await compute(next)
       if (back.current.length >= 30) back.current.shift()
       back.current.push(model)

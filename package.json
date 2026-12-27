@@ -1,6 +1,6 @@
 {
   "name": "wattshift",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Plan flexible compute jobs with solar and battery storage. Compare operating cost, peak imports and grid emissions.",
   "repository": "https://github.com/7iinny/WattShift",
   "private": true,

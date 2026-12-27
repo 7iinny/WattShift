@@ -45,6 +45,8 @@ WattShift 是一个可以拖动任务、核对每小时能量账、用 Python �
 
 用[工商业园区单任务](https://7iinny.github.io/WattShift/?preset=park)进行第一次核对。65 kW 连续 4 小时，运行时段为 11:00 至 15:00，联合成本应为 **918.51 元**。[双站验算](docs/interop.md) · [下载两份 CSV 核账](docs/replay-check.md)
 
+若要检查各串联组能否执行联合计划，选 **导出 → 发送到 PackReplay**。在 [PackReplay](https://7iinny.github.io/PackReplay/) 调整组容量后，可把修正的调度上限交回本页重排。在线传输会替换任务名与编号。离线交接使用 **完整计算结果** JSON。[三站操作说明](https://github.com/7iinny/PackReplay/blob/main/docs/interop.md)
+
 ## 本地运行与验收
 
 只想使用网页时，[下载单文件](https://github.com/7iinny/WattShift/releases/latest/download/WattShift.html) 后双击打开。包含样例、报告和复算代码的 [课堂包](docs/study-pack.md) 也可以完全离线使用。

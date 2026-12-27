@@ -40,6 +40,8 @@ Use **Export** for a two-page printable report, CSV ledger, inputs or full resul
 
 [EnergyStorageLab](https://github.com/7iinny/EnergyStorageLab) covers cells, packs, heat and microgrids. The two hosted apps can exchange profiles with the lab at v1.2.0 or later. A new tab shows a preview for explicit confirmation.
 
+To check the joint plan against unequal battery groups, choose **Export → Send to PackReplay**. [PackReplay](https://7iinny.github.io/PackReplay/?lang=en) can return a revised dispatch ceiling for a new solve. The online exchange replaces job names and IDs with numbered labels. Use **Full results** to exchange files offline. [Three-app walkthrough](https://github.com/7iinny/PackReplay/blob/main/docs/interop.md)
+
 - **From the lab** · Send a profile from the [single-job experiment](https://7iinny.github.io/EnergyStorageLab/#wattshift). Demand and PV multipliers apply once. The preview explains the synthetic grid factors added in WattShift.
 - **To the lab** · Choose a single job in isolation, or replay the entire schedule. Replay fixes one job and folds all others into base load at the selected times. Check the lab's **WattShift** view. A no-storage replay uses shift only. Storage is re-optimized for cost, so dispatch can change for carbon and blended results.
 - **Offline** · Transfer the dedicated lab JSON manually. Save a native WattShift study as well to preserve all jobs, windows and grid factors.

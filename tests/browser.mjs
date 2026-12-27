@@ -97,7 +97,7 @@ async function download(button, name) {
 }
 async function exportFile(index, name) {
   await get('.main-tools > .primary').click()
-  return download(dialog.locator('.download-row').nth(index), 'WattShift-' + name)
+  return download(dialog.getByTestId('file-export').nth(index), 'WattShift-' + name)
 }
 async function upload(name, contents) {
   await get('.main-tools > .outline:not(.edit-data)').click()

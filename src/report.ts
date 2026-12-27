@@ -320,7 +320,12 @@ export function reportHTML(
 ): string {
   const t: T = (zh, english) => (en ? english : zh)
   const plan = solution.plans[key]
-  const title = t('储能与柔性负荷实验报告', 'Storage &amp; flexible loads lab report')
+  const title = study.importCaps
+    ? t(
+        '仅联合优化执行净购电上限，其他三组为未限额对照',
+        'Import caps apply only to the joint plan. All comparisons are unconstrained.',
+      )
+    : t('储能与柔性负荷实验报告', 'Storage &amp; flexible loads lab report')
   const name = planNames(t)[key]
   const release = escapeText(Array.from(version).slice(0, 30).join(''))
   const head = `<header><strong><svg width="29" height="18" viewBox="0 0 29 18" aria-hidden="true"><path fill="none" stroke="#604ce4" stroke-width="2.8" stroke-linejoin="round" d="M0 9h5l4-7 5 14 5-14 4 7h6"/></svg>WattShift</strong><span>${title}</span></header>`

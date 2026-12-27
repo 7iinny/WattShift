@@ -28,6 +28,12 @@ python verification/verify.py --small --random 120 --seed 0
 
 默认运行 5 个项目预设（其中 `studio` 运行全部 3 种目标）、10 个手工场景和 12 个固定种子的随机场景。手工与随机场景均覆盖成本、排放、综合三种目标。共 73 次研究，其中 9 次预期无解。其余研究对应 5,000 个线性规划和 256 份方案的 6,144 行账本。`--small` 跳过 5 个项目预设。`--random` 指定额外场景数，`--seed` 指定首个种子。
 
+## 单独核对净购电上限
+
+在同一个 Python 环境运行 `python verification/verify_caps.py`。脚本用不同的变量表示合计购电、放电和库存，逐排程求解连续线性规划。默认检查 104 组研究，共 4,570 个线性规划，其中 940 个可行、3,630 个无解。检查包括联合可行组合数、三种优化目标、开工扫描与前沿。单个算例无解时也要验证 TypeScript 返回的失败原因。
+
+For the hourly import ceilings, run `python verification/verify_caps.py` in the same environment. This independent LP formulation uses 72 variables per placement. Run `node --test tests/import-caps.test.mjs` for a separate small exhaustive inventory check without Python dependencies.
+
 ## 如何核对
 
 1. [cases.py](cases.py) 构造单任务、四任务并发、固定零点开工、24:00 结束、时窗冲突、零容量、零功率、锁定 SOC、往返效率为一和目标同分等情形。

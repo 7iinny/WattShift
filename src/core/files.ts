@@ -10,8 +10,15 @@ export const csvLimit = 1_048_576
 export const jsonLimit = 8_388_608
 export type Dataset = {
   study: Study
+  sender?: 'replay' | 'scope'
   source: 'lab' | 'native' | 'result' | 'csv'
   inferred: boolean
+}
+
+/** A standalone v2 study fails closed in older WattShift versions. Never
+ * attach this file marker to internal editable study state. */
+export function studyFile(study: Study) {
+  return study.importCaps ? { ...study, version: 2 as const } : study
 }
 const numeric = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const scaleAllowed = (x: number, k: number) => Math.abs(x * k - Math.round(x * k)) < 1e-8
@@ -65,6 +72,7 @@ function clean(raw: Study, t: Translator): Study {
     parallel,
     objective,
     carbonPrice,
+    ...(raw.importCaps ? { importCaps: [...raw.importCaps] } : {}),
     ...(packReplay ? { packReplay } : {}),
   }
 }
@@ -79,9 +87,20 @@ export function replayProfile(study: Study, solution: Solution) {
   const { starts, cost, simulation } = solution.plans.joint
   const rows = simulation.rows.map(({ hour, charge, discharge }) => ({ hour, charge, discharge }))
   return {
-    version: 1,
+    version: inputs.importCaps ? 2 : 1,
     study: inputs,
-    solution: { plans: { joint: { starts: [...starts], cost, simulation: { rows } } } },
+    solution: {
+      plans: {
+        joint: {
+          starts: [...starts],
+          cost,
+          simulation: { rows },
+          ...(inputs.importCaps
+            ? { importCapsApplied: solution.plans.joint.importCapsApplied }
+            : {}),
+        },
+      },
+    },
   }
 }
 
@@ -173,11 +192,33 @@ function fromLab(data: object, t: Translator): Study {
 export function parseData(raw: unknown, t: Translator = english): Dataset {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
     throw Error(t('需要一个 JSON 对象。', 'Expected a JSON object.'))
-  if ('version' in raw && raw.version !== 1)
-    throw Error(t('无法读取其他版本的文件。', 'Unsupported file version.'))
+  const version = 'version' in raw ? raw.version : undefined
+  const wrapped = 'study' in raw
+  const input = wrapped ? raw.study : raw
+  const tagged = (v: unknown): v is { importCaps: unknown } =>
+    !!v && typeof v === 'object' && 'importCaps' in v
+  const limited = tagged(input)
+  // Version 1 and untagged input files predate meter limits. A mismatched
+  // envelope must not quietly change which constraints the solver applies.
+  if (
+    (limited
+      ? version !== 2 || !Array.isArray(input.importCaps)
+      : version !== 1 && (wrapped || 'version' in raw)) ||
+    (wrapped && tagged(raw)) ||
+    ('lab' in raw && (wrapped || limited || tagged(raw.lab))) ||
+    (!!input &&
+      typeof input === 'object' &&
+      (('scenario' in input && tagged(input.scenario)) ||
+        (wrapped && 'version' in input && input.version !== version)))
+  )
+    throw Error(
+      t(
+        '文件版本与净购电上限不符。含限额请用 WattShift 1.2 或以上版本导出的 v2 JSON。',
+        'Version and import ceilings do not match. Limited studies require v2 JSON from WattShift 1.2 or later.',
+      ),
+    )
   if ('lab' in raw) return { study: fromLab(raw, t), source: 'lab', inferred: true }
-  if ('study' in raw && 'version' in raw)
-    return { study: clean(raw.study as Study, t), source: 'result', inferred: false }
+  if (wrapped) return { study: clean(raw.study as Study, t), source: 'result', inferred: false }
   return { study: clean(raw as Study, t), source: 'native', inferred: false }
 }
 export function parseJSON(content: string, t: Translator = english) {
@@ -294,7 +335,8 @@ export function labProfile(
   checkBattery(scenario.battery, t)
   const hours = copyHours(scenario.hours)
   const replay = mode === 'replay'
-  if (replay) evaluate(study, starts, false)
+  // Only the task placement is transferred. The lab recalculates without caps.
+  if (replay) evaluate({ ...study, importCaps: undefined }, starts, false)
   else validateStudy(study)
   if (replay)
     jobs.forEach((other, i) => {
@@ -354,6 +396,7 @@ export function ledgerCSV(study: Study, plan: Plan) {
     'bill_cny',
     'wear_cny',
     'cost_cny',
+    ...(study.importCaps ? ['site_import_cap_kw', 'import_cap_applied'] : []),
   ]
   const rows = plan.simulation.rows.map((r) => {
     const h = r.hour
@@ -379,12 +422,13 @@ export function ledgerCSV(study: Study, plan: Plan) {
       r.grid * r.price,
       r.discharge * study.scenario.battery.wear,
       r.cost,
+      ...(study.importCaps ? [study.importCaps[h], Number(!!plan.importCapsApplied)] : []),
     ]
   })
   return [header, ...rows].map((row) => row.join(',')).join('\r\n')
 }
 export const resultJSON = (study: Study, solution: Solution) =>
-  JSON.stringify({ version: 1, study, solution })
+  JSON.stringify({ version: study.importCaps ? 2 : 1, study, solution })
 export function scanCSV(study: Study, solution: Solution) {
   const fields = [
     'job_number',

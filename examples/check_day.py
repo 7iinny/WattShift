@@ -74,6 +74,12 @@ def audit_plan(study, key, plan):
     ceiling = cap * battery["maxSoc"]
     energy = reserve
     calculated = []
+    caps = study.get("importCaps")
+    if "importCaps" in study:
+        require(isinstance(caps, list) and len(caps) == 24, "需提供 24 个净购电上限")
+        require(plan.get("importCapsApplied") is (key == "joint"), f"{key} 限额标记错误")
+    else:
+        require("importCapsApplied" not in plan, f"{key} 不应含限额标记")
 
     for t in HOURS:
         h, row = hours[t], rows[t]
@@ -91,6 +97,9 @@ def audit_plan(study, key, plan):
                 f"{at} 充放电超出允许范围")
         require(c == 0 or d == 0, f"{at} 同时充电和放电")
         grid = max(load + c - pv - d, 0)
+        if caps is not None and key == "joint":
+            site_cap = number(caps[t], "importCaps")
+            require(0 <= site_cap <= 1e9 and grid <= site_cap + 2e-8, f"{at} 超过净购电上限")
         curtailed = max(pv - load - c, 0)
         change = eta * c - d / eta
         energy += change
@@ -141,6 +150,14 @@ def audit(study, solution):
     return results
 
 
+def valid_result(data):
+    """Version 1 predates import limits. Version 2 requires them in study."""
+    return (isinstance(data, dict) and type(data.get("version")) is int
+            and isinstance(data.get("study"), dict) and isinstance(data.get("solution"), dict)
+            and "importCaps" not in data
+            and data["version"] == (2 if "importCaps" in data["study"] else 1))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("result", nargs="?", default="-", help="完整结果 JSON，默认从标准输入读取")
@@ -149,8 +166,7 @@ def main():
     try:
         raw = sys.stdin.buffer.read() if args.result == "-" else Path(args.result).read_bytes()
         data = json.loads(raw)
-        require(isinstance(data, dict) and data.get("version") == 1 and "study" in data and "solution" in data,
-                "请提供含 version、study 和 solution 的完整结果 JSON")
+        require(valid_result(data), "请提供含 version、study 和 solution 的完整结果 JSON，含净购电上限时需 v2")
         results = audit(data["study"], data["solution"])
     except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
         raise SystemExit(f"核对失败，{exc}") from exc

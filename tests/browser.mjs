@@ -298,6 +298,65 @@ async function editsAndImports({ saved, joint }) {
   }
 }
 
+async function cappedStudies() {
+  const caps = Array.from({ length: 24 }, (_, hour) => 140 + hour / 1000)
+  const capped = { ...preset('studio'), importCaps: caps }
+  const expected = solve(capped).plans.joint
+  const site = get('.site select')
+  const limits = page.getByTestId('import-caps')
+  const input = JSON.stringify({ ...capped, version: 2 })
+  await upload('capped.json', input)
+  await dialog.getByTestId('import-caps').waitFor()
+  await submit()
+  await checkPlan(expected)
+  const saved = await exportFile(2, 'study.json')
+  const result = await exportFile(3, 'result.json')
+  assert.equal(JSON.parse(saved).version, 2)
+  assert.equal(JSON.parse(result).version, 2)
+  assert.deepEqual(JSON.parse(saved).importCaps, caps)
+  assert.equal(JSON.parse(result).solution.plans.joint.importCapsApplied, true)
+  for (const content of [saved, result]) {
+    await upload('reload.json', content)
+    await dialog.getByTestId('import-caps').waitFor()
+    await submit()
+    await checkPlan(expected)
+  }
+
+  await get('.edit-data').click()
+  await field('price4').fill('0.051')
+  await submit()
+  const edited = JSON.parse(await exportFile(2, 'study.json'))
+  assert.equal(edited.scenario.hours[4].price, 0.051)
+  assert.deepEqual(edited.importCaps, caps)
+  await page.keyboard.press('Control+z')
+  await checkPlan(expected)
+
+  await site.selectOption('park')
+  await dialog.getByText(/24 个园区净购电上限/).waitFor()
+  await page.keyboard.press('Escape')
+  await closeDialog()
+  assert.equal(await site.inputValue(), 'custom')
+  await checkPlan(expected)
+  for (const replace of [
+    () => site.selectOption('park'),
+    () => get('.history .reset').click(),
+    () => upload('studio.json', JSON.stringify(preset('studio'))),
+  ]) {
+    await replace()
+    await apply.filter({ hasText: '解除限额' }).waitFor()
+    assert.match(await dialog.innerText(), /24 个/)
+    await submit()
+    assert.equal(await limits.count(), 0)
+    assert.equal(JSON.parse(await exportFile(3, 'result.json')).version, 1)
+    await page.keyboard.press('Control+z')
+    await checkPlan(expected)
+    assert.deepEqual(JSON.parse(await exportFile(2, 'study.json')).importCaps, caps)
+  }
+  await site.selectOption('studio')
+  await submit()
+  await checkPlan()
+}
+
 async function compareObjectives() {
   const rows = get('.multi tbody tr')
   await rows.nth(2).waitFor()
@@ -491,6 +550,8 @@ try {
   console.log('PASS native worker, four-job report and failed-solve rollback')
   await editsAndImports(four)
   console.log('PASS settings, objectives, data edits and import previews')
+  await cappedStudies()
+  console.log('PASS capped v2 reimport, editing, preset and input replacement, cancel and undo')
   await compareAndAudit()
   console.log('PASS three objectives, start scan, lock, cross-page selection and 24 ledger costs')
   await solarStudy()

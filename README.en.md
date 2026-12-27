@@ -48,6 +48,14 @@ To check the joint plan against unequal battery groups, choose **Export → Send
 
 Start with the [industrial single job](https://7iinny.github.io/WattShift/?lang=en&preset=park). A 65 kW run lasts four hours. Both tools should place it from 11:00 to 15:00 and report a joint cost of **¥918.51**. [Interoperability tests](docs/interop.md) · [Compare two downloaded ledgers](docs/replay-check.md)
 
+## Check the feeder
+
+Choose **Export → Send to FeederScope** or import **Full results** JSON in [FeederScope](https://7iinny.github.io/FeederScope/). The receiving site shows a preview. Online transfers replace job labels and IDs. Local files retain them.
+
+WattShift 1.2 accepts optional `importCaps`, one nonnegative site-meter import ceiling in kW per hour, ordered 0–23. Joint optimization limits grid charging and preserves required discharge. The feasible count, conditional start scan and frontier include only schedules meeting all limits. The other three plans remain unconstrained comparisons and may exceed them. An infeasible import leaves the current study intact. Review the hourly limits or remove them and solve again in the dashboard.
+
+Recheck the new schedule in FeederScope and any battery cutoffs in PackReplay. The single-job EnergyStorageLab model ignores ceilings. Capped inputs, full results and replay archives use v2 and require WattShift 1.2 and PackReplay 1.1 or later. Uncapped v1 files remain compatible.
+
 ## Run and verify
 
 [Download the standalone HTML](https://github.com/7iinny/WattShift/releases/latest/download/WattShift.html) or use the [study kit](docs/study-pack.md) with example inputs, outputs and a notebook. The CLI needs Node.js 24+ and no npm packages. The last command also uses Python 3.9+.

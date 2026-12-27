@@ -85,7 +85,14 @@ function compareSegments(a: Segment, b: Segment, scaledWear: number): number {
   return priority[a.kind] - priority[b.kind]
 }
 
-function optimal(s: Scenario, usable: number): number[] {
+export class ImportLimitError extends RangeError {
+  readonly code = 'network'
+  constructor(hour: number) {
+    super(`Import ceiling cannot be met at hour ${hour}`)
+  }
+}
+
+function optimal(s: Scenario, usable: number, caps?: number[]): number[] {
   const { power, efficiency: r, wear } = s.battery
   const scaledWear = wear * r
   const changes = s.hours.map(() => 0)
@@ -95,11 +102,23 @@ function optimal(s: Scenario, usable: number): number[] {
     // curve is the slope list of the convex minimum cost vs. end inventory.
     // Its origin is a feasible plan ending empty. For a new demand, replace
     // the cheapest prior increments by discharge until marginal break-even.
-    let demand = Math.min(power, Math.max(0, load - pv))
+    const net = Math.max(0, load - pv)
+    const ceiling = caps?.[hour] ?? Infinity
+    const required = Math.max(0, net - ceiling)
+    // Scale roundoff to the requested discharge. A large nameplate must
+    // never make an arbitrarily small unmet zero-import load look feasible.
+    const tolerance = 64 * Number.EPSILON * required
+    if (required > power + tolerance) throw new ImportLimitError(hour)
+    let demand = Math.min(power, net)
     const value = (price - wear) * r
     for (const segment of curve) {
-      if (!demand || !cheaper(segment.slope, value, scaledWear)) break
-      const used = Math.min(segment.amount, demand)
+      // Even at a financial loss, spend the cheapest accessible inventory
+      // until this hour's minimum discharge is covered. Beyond it, optimize
+      // normally. Never offer mandatory output back to a later hour.
+      const unmet = Math.max(0, required + changes[hour])
+      const desired = cheaper(segment.slope, value, scaledWear) ? demand : Math.min(demand, unmet)
+      if (!desired) break
+      const used = Math.min(segment.amount, desired)
       // The tag recovers the optimal action while consuming the segment:
       // increase a prior charge or undo a cheaper prior discharge.
       changes[segment.hour] += used
@@ -111,12 +130,15 @@ function optimal(s: Scenario, usable: number): number[] {
     // Merge remaining segments with the current hour's marginal actions.
     // In particular, today's discharge may move to a more valuable hour.
     const solar = Math.min(power, Math.max(0, pv - load))
-    if (changes[hour] < 0) {
-      curve.push({ hour, amount: -changes[hour], slope: value, kind: 'defer' })
+    const optional = -changes[hour] - required
+    if (optional < -tolerance) throw new ImportLimitError(hour)
+    if (optional > 0) {
+      curve.push({ hour, amount: optional, slope: value, kind: 'defer' })
     }
     if (solar > 0) curve.push({ hour, amount: solar * r, slope: 0, kind: 'solar' })
-    if (solar < power) {
-      curve.push({ hour, amount: (power - solar) * r, slope: price, kind: 'grid' })
+    const gridRoom = Math.min(power - solar, Math.max(0, ceiling - net))
+    if (gridRoom > 0) {
+      curve.push({ hour, amount: gridRoom * r, slope: price, kind: 'grid' })
     }
     curve.sort((a, b) => compareSegments(a, b, scaledWear))
 
@@ -164,7 +186,7 @@ function summarize(rows: Row[], s: Scenario): Summary {
   return totals
 }
 
-function run(s: Scenario, strategy: Strategy): Simulation {
+function run(s: Scenario, strategy: Strategy, caps?: number[]): Simulation {
   const { capacity, power, efficiency, minSoc, maxSoc, wear } = s.battery
   const eta = Math.sqrt(efficiency)
   const usable = capacity * (maxSoc - minSoc) * eta
@@ -178,7 +200,7 @@ function run(s: Scenario, strategy: Strategy): Simulation {
       changes = heuristic(s, usable, strategy === 'tou')
       break
     case 'optimal':
-      changes = optimal(s, usable)
+      changes = optimal(s, usable, caps)
       break
     default:
       throw new RangeError(`Unknown strategy: ${strategy}`)
@@ -209,6 +231,8 @@ function run(s: Scenario, strategy: Strategy): Simulation {
     if (charge > surplus && !cheaper(surplus, charge)) charge = surplus
     const discharge = Math.min(power, demand, Math.max(0, -delta))
     const grid = demand - discharge + Math.max(0, charge - surplus)
+    if (caps && grid > caps[hour] + 64 * Number.EPSILON * Math.max(demand, charge))
+      throw new ImportLimitError(hour)
     const curtailed = Math.max(0, surplus - charge)
     const cost = grid * price + discharge * wear
     const loss = charge * (1 - eta) + discharge * (1 / eta - 1)
@@ -217,9 +241,13 @@ function run(s: Scenario, strategy: Strategy): Simulation {
   return { strategy, rows, summary: summarize(rows, s) }
 }
 
-export function simulate(s: Scenario, strategy: Strategy): Simulation {
+export function simulate(s: Scenario, strategy: Strategy, caps?: number[]): Simulation {
   validateScenario(s)
-  return run(s, strategy)
+  if (caps !== undefined) {
+    if (!Array.isArray(caps) || caps.length !== 24) throw new RangeError('Expected 24 import caps')
+    for (let h = 0; h < 24; h++) nonnegative(caps[h], `importCaps[${h}]`)
+  }
+  return run(s, strategy, caps)
 }
 
 export function compare(s: Scenario): Record<Strategy, Simulation> {

@@ -50,8 +50,8 @@ import { Compare } from './ui/Compare.tsx'
 import { Ledger } from './ui/Ledger.tsx'
 import { Guide } from './ui/Guide.tsx'
 import { Weather } from './ui/Weather.tsx'
-import { JobEditor, Settings, Profiles, type EditProps } from './ui/Controls.tsx'
-import { Imports, Exports, Sync, SmallError } from './ui/Exchange.tsx'
+import { ActionBar, JobEditor, Modal, Settings, Profiles, type EditProps } from './ui/Controls.tsx'
+import { Imports, Exports, Sync, SmallError, ImportLimits } from './ui/Exchange.tsx'
 import { compute } from './compute.ts'
 import './style.css'
 import './ui/panels.css'
@@ -110,6 +110,7 @@ function App() {
   const [panel, setPanel] = useState<Panel | null>(null),
     [index, setIndex] = useState(0)
   const [incoming, setIncoming] = useState<Dataset | null>(null)
+  const [replacement, setReplacement] = useState<{ key: Preset; go?: Page }>()
   const [busy, setBusy] = useState(false),
     [error, fail] = useState(''),
     [message, notify] = useState('')
@@ -172,11 +173,16 @@ function App() {
   )
   useEffect(
     () =>
-      listen('wattshift', (_, raw) => {
+      listen('wattshift', (from, raw) => {
         try {
           const next = parseData(raw, t)
-          if (next.source !== 'native') throw Error(t('需要调度输入。', 'Expected study inputs.'))
-          setIncoming(next)
+          if (
+            (from !== 'scope' && from !== 'replay') ||
+            next.source !== 'native' ||
+            (from === 'scope' && !next.study.importCaps)
+          )
+            throw Error(t('需要匹配来源的调度输入。', 'Expected matching study inputs.'))
+          setIncoming({ ...next, sender: from })
           fail('')
           setPanel('input')
         } catch (error) {
@@ -262,7 +268,12 @@ function App() {
       setBusy(false)
     }
   }
-  const choose = (key: Preset, go?: Page) => commit(preset(key), key, go)
+  const choose = (key: Preset, go?: Page) => {
+    if (study.importCaps) {
+      setReplacement({ key, go })
+      open('preset')
+    } else void commit(preset(key), key, go)
+  }
   const reset = () => choose(source === 'lab' || source === 'custom' ? 'studio' : source)
   const p: EditProps = {
     ...model,
@@ -502,6 +513,19 @@ function App() {
             </div>
           </div>
         )}
+        {study.importCaps && page !== 'guide' && (
+          <ImportLimits
+            t={t}
+            caps={study.importCaps}
+            active={page === 'solar' || planKey === 'joint'}
+            rows={(page === 'solar' ? solution.plans.joint : plan).simulation.rows}
+            clear={() => {
+              const next = { ...study }
+              delete next.importCaps
+              void commit(next)
+            }}
+          />
+        )}
         {page === 'schedule' ? (
           <>
             <Overview {...p} />
@@ -548,6 +572,26 @@ function App() {
         <Exports {...p} warning={previewWarning} />
       ) : panel === 'sync' ? (
         <Sync {...p} warning={previewWarning} />
+      ) : panel === 'preset' && replacement ? (
+        <Modal title={t('载入预设', 'Load preset')} close={close} t={t}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              void commit(preset(replacement.key), replacement.key, replacement.go)
+            }}
+          >
+            <div className="modal-body">
+              <b>{names[replacement.key]}</b>
+              <p className="note">
+                {t(
+                  '此预设将替换当前实验，解除全部 24 个园区净购电上限。可用“撤销”恢复原实验和上限。',
+                  'This preset replaces the current study and removes all 24 site import ceilings. Undo restores the study and its limits.',
+                )}
+              </p>
+            </div>
+            <ActionBar p={p} label={t('载入并解除限额', 'Load without limits')} />
+          </form>
+        </Modal>
       ) : null}
       {busy && !panel ? (
         <div className="solving" role="status">

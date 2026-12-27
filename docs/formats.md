@@ -39,6 +39,10 @@ Choose at most one output mode. Omit all four to receive full JSON. Save stdout 
 
 The native file is a study object, up to 8 MiB in UTF-8. Supply finite numbers. Each daily array contains 24 entries in hour order, starting at midnight. The web editor and lab transfers can impose narrower limits.
 
+包含 `importCaps` 时，原生输入顶层必须写 `"version": 2`，需 WattShift 1.2 或以上。旧版会拒绝 v2，避免漏掉限额。无上限的原生输入可省略版本或使用 v1。
+
+Use `"version": 2` at the top level of a native input with `importCaps`. This requires WattShift 1.2 or later. Older readers reject v2 to avoid dropping the limits. Uncapped native inputs may omit the version or use v1.
+
 | 字段 / Field                          | 数值与单位 / Values and units                                                                             |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `scenario.hours[h].load`, `.pv`       | 作业外的基础负荷、光伏出力。 / Base demand excluding jobs, PV generation. Each 0–5,000,000 kW AC.         |
@@ -51,6 +55,7 @@ The native file is a study object, up to 8 MiB in UTF-8. Supply finite numbers. 
 | `objective`                           | `cost` 成本 / cost, `carbon` 购电排放 / grid emissions, `blended` 含碳价成本 / carbon-inclusive cost.     |
 | `carbonPrice`                         | 碳价 / 0–1,000,000 CNY per **tonne** CO₂e. 仅影响综合目标。 / Affects only `blended`.                     |
 | `parallel`                            | 同时运行的作业上限 / Concurrent job limit, integer 1–4.                                                   |
+| `importCaps`                          | 可选，0–23 点的 24 个园区表计购电上限，单位 kW，范围 0–10⁹。 / Optional 24 site import ceilings, kW, from 0 to 10⁹. |
 | `jobs`                                | 按输入顺序排列的 1–4 项作业 / 1–4 jobs in input order.                                                    |
 
 每个作业含以下字段。 / Each job has these fields.
@@ -77,11 +82,11 @@ hour,load_kw,pv_kw,price,kg_co2e_per_kwh
 
 ## 结果与复算 · Results and replay
 
-**完整 JSON / Full JSON**　顶层含 `version: 1`、`study`、`solution`。重新导入时按 `study` 计算，忽略旧答案和无关字段。 / Reimporting uses the study and solves it again. Old outputs and unrelated fields are discarded.
+**完整 JSON / Full JSON**　顶层含 `version`、`study`、`solution`。仅当 `study.importCaps` 存在时使用 v2，其余为 v1。重新导入时按 `study` 计算，忽略旧答案和无关字段。 / Full results use v2 exactly when `study.importCaps` is present and v1 otherwise. Reimporting solves the study again. Old outputs and unrelated fields are discarded.
 
 | `solution` 字段 / Field    | 含义 / Meaning                                                                                                                                                             |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `combinations`, `feasible` | 并行筛选前后开工组合数 / Placements before and after concurrency checks.                                                                                                   |
+| `combinations`, `feasible` | 全部组合数和经过并行及限额筛选后的联合可行数 / Total placements and joint placements after concurrency and import-cap checks. |
 | `plans`                    | `immediate` 最早可行 / earliest, `shift` 仅移时 / timing only, `battery` 仅储能 / storage only, `joint` 联合 / both.                                                       |
 | `byStart[i][h]`            | 作业下标从 0 起。固定该项后其他决策重新优化，不可行填 `null`。 / Best remaining decisions with job index i fixed at hour h. Zero-based index. Infeasible entries are null. |
 | `frontier`                 | 当前目标所选调度中的成本和排放非支配点。 / Nondominated money–emissions pairs among dispatches for this objective.                                                         |
@@ -92,6 +97,7 @@ Each plan includes a start vector, daily cost in CNY, emissions in kg CO₂e, pe
 
 - `score` 的单位随目标变化。 / Scores use CNY for `cost` and `blended`, kg CO₂e for `carbon`. The blended score equals `cost + carbonPrice × emissions / 1000`.
 - `simulation.strategy` 区分电池闲置与优化。 / `baseline` means idle and `optimal` means dispatched.
+- 使用 `importCaps` 时，`importCapsApplied` 只在联合方案为 `true`，三个对照均为 `false`。无上限时省略。 / In a limited study, only the joint plan sets `importCapsApplied` to true. The three comparisons set it to false. Unlimited studies omit the flag.
 - `simulation.rows` 含 24 行。`load` 已含作业，`energy` 和 `soc` 为时段末值。 / The 24 hourly records include jobs in demand. Energy and SOC are end-of-interval values.
 - `simulation.summary` 将 `grid`、`charge`、`discharge`、`loss`、`curtailed`、`pv` 和 `load` 汇总为全天电量（kWh）。 / These are daily kWh. `bill`, `degradation` and `cost` are the bill, wear and total in CNY. `peak` is in kW. `cycles` counts equivalent full discharges relative to nameplate capacity.
 
@@ -106,6 +112,7 @@ Each plan includes a start vector, daily cost in CNY, emissions in kg CO₂e, pe
 | `energy_end_kwh`, `soc_end_fraction`, `loss_kwh`                | 时段末电池电量与 SOC，本段转换损耗。零容量时 SOC 用 0 占位。 / End energy and SOC fraction, interval losses. Zero capacity uses 0 as an SOC placeholder. |
 | `price_cny_kwh`, `kg_co2e_per_kwh`, `grid_kg_co2e`              | 购电价、排放因子、本段排放 / Import tariff, import factor and interval grid emissions.                                                                   |
 | `bill_cny`, `wear_cny`, `cost_cny`                              | 电费、折旧、两者之和 / Bill, wear and their sum. All exclude carbon pricing.                                                                             |
+| `site_import_cap_kw`, `import_cap_applied` | 仅含上限的实验附加两列，给出园区净购电上限与是否施加限制（1 或 0）。 / Only limited studies append the site cap and a flag indicating enforcement (1 or 0). |
 
 ### 条件最优表 · Conditional starts (`--scan`)
 

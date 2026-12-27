@@ -47,10 +47,15 @@ export function Timeline({
     const job = jobs[i]
     if (start !== null && job.fixed == null && !solution.byStart[i][start]) {
       notify(
-        t(
-          '该时刻会超出并发上限，已保留原排程。',
-          'That start exceeds the concurrency limit. Schedule unchanged.',
-        ),
+        study.importCaps
+          ? t(
+              '该时刻无法同时满足并发与购电限制，已保留原排程。',
+              'This start violates concurrency or import constraints. Schedule unchanged.',
+            )
+          : t(
+              '该时刻会超出并发上限，已保留原排程。',
+              'That start exceeds the concurrency limit. Schedule unchanged.',
+            ),
       )
       return
     }
@@ -233,7 +238,11 @@ export function Timeline({
                     className="drag-tip"
                     style={{ left: pct(cap(start + job.duration / 2, 4, 20)) }}
                   >
-                    {unavailable ? t('超出并发', 'Overlap') : range(start, job.duration)}
+                    {unavailable
+                      ? study.importCaps
+                        ? t('不可行', 'Infeasible')
+                        : t('超出并发', 'Overlap')
+                      : range(start, job.duration)}
                   </span>
                 )}
               </div>

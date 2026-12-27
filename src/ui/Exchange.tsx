@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -19,6 +19,7 @@ import {
   parseJSON,
   inputsCSV,
   resultJSON,
+  studyFile,
   replayProfile,
   ledgerCSV,
   scanCSV,
@@ -45,7 +46,7 @@ import {
 } from '../common.ts'
 import { reportHTML } from '../report.ts'
 import { version } from '../../package.json'
-import type { Study } from '../core/types.ts'
+import type { Study, Row } from '../core/types.ts'
 
 export const labURL = 'https://7iinny.github.io/EnergyStorageLab/#wattshift'
 const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n'
@@ -53,17 +54,18 @@ export function Exports(p: EditProps & { warning?: string }) {
   const { study, t, en, plan, solution, planKey, close, open } = p
   const [sending, setSending] = useState(false)
   const [message, notify] = useState('')
-  async function sendReplay() {
+  async function sendPlan(peer: 'scope' | 'replay') {
     setSending(true)
     notify('')
+    const name = peer === 'scope' ? 'FeederScope' : 'PackReplay'
     try {
-      await transfer('wattshift', 'replay', replayProfile(study, solution))
-      notify(t('联合计划已送到 PackReplay。', 'Joint plan received by PackReplay.'))
+      await transfer('wattshift', peer, replayProfile(study, solution))
+      notify(t('联合计划已送到 ' + name + '。', 'Joint plan received by ' + name + '.'))
     } catch {
       notify(
         t(
-          '未能送达，请下载“完整计算结果”并在 PackReplay 导入。',
-          'Transfer failed. Download Full results and import them in PackReplay.',
+          '未能送达，请下载“完整计算结果”并在 ' + name + ' 最新版导入。',
+          'Transfer failed. Download Full results and import them into the latest ' + name + '.',
         ),
       )
     } finally {
@@ -94,7 +96,7 @@ export function Exports(p: EditProps & { warning?: string }) {
       label: t('保存实验条件', 'Study inputs'),
       desc: t('可重新导入，包含任务与电池参数', 'Re-open this experiment with the same settings'),
       ext: 'JSON',
-      save: () => download('WattShift-study.json', json(study)),
+      save: () => download('WattShift-study.json', json(studyFile(study))),
     },
     {
       icon: FileText,
@@ -122,26 +124,34 @@ export function Exports(p: EditProps & { warning?: string }) {
     <Modal title={t('导出实验', 'Export study')} close={close} t={t}>
       <div className="modal-body opt-list">
         {p.warning && <div className="note">{p.warning}</div>}
-        {isHosted('wattshift') && (
-          <button className="download-row" disabled={sending} onClick={sendReplay}>
-            <Link2 />
-            <span>
-              <b>
-                {sending
-                  ? t('连接中…', 'Connecting…')
-                  : t('发送到 PackReplay', 'Send to PackReplay')}
-              </b>
-              <small>
-                {t(
-                  '实验输入与联合计划，隐去任务名和编号',
-                  'Inputs and joint plan with anonymous job labels',
-                )}
-              </small>
-            </span>
-            <span className="badge">24 h</span>
-            <ArrowUpRight />
-          </button>
-        )}
+        {isHosted('wattshift') &&
+          (['replay', 'scope'] as const).map((peer) => (
+            <button
+              className="download-row"
+              disabled={sending}
+              key={peer}
+              onClick={() => sendPlan(peer)}
+            >
+              <Link2 />
+              <span>
+                <b>
+                  {sending
+                    ? t('连接中…', 'Connecting…')
+                    : peer === 'scope'
+                      ? t('发送到 FeederScope', 'Send to FeederScope')
+                      : t('发送到 PackReplay', 'Send to PackReplay')}
+                </b>
+                <small>
+                  {t(
+                    '实验输入与联合计划，隐去任务名和编号',
+                    'Inputs and joint plan with anonymous job labels',
+                  )}
+                </small>
+              </span>
+              <span className="badge">24 h</span>
+              <ArrowUpRight />
+            </button>
+          ))}
         {message && (
           <p className="note" role="status">
             {message}
@@ -222,9 +232,69 @@ function Review({ s, t }: { s: Study; t: T }) {
     </div>
   )
 }
+export function ImportLimits({
+  t,
+  caps,
+  rows,
+  active,
+  clear,
+}: {
+  t: T
+  caps: number[]
+  rows?: Row[]
+  active?: boolean
+  clear?: () => void
+}) {
+  const lo = Math.min(...caps),
+    hi = Math.max(...caps)
+  const violated = rows?.filter((r, i) => r.grid > caps[i] + 1e-8).length ?? 0
+  return (
+    <div className="import-limits" data-testid="import-caps">
+      <strong>
+        {t('园区净购电上限', 'Site import ceilings')} · {short(lo, 4)}
+        {lo !== hi && '–' + short(hi, 4)} kW
+      </strong>
+      <p>
+        {active === false
+          ? t('当前为未限额对照，超限 ', 'Unconstrained comparison. Hours over the limit · ') +
+            violated +
+            t(' 小时。', '.')
+          : active
+            ? t('当前联合计划已满足 24 个上限。', 'The joint plan meets all 24 ceilings.')
+            : t('确认后按 24 个上限重新求解。', 'Confirm to solve against all 24 ceilings.')}{' '}
+        {t(
+          '仅联合优化执行限额，另三组为未限额对照。上限按园区表计有功功率计算。请在 FeederScope 复核新计划，电池中断后需再次复核。',
+          'Only joint optimization enforces the caps. The three comparisons are unconstrained. These limits apply at the site meter. Recheck the new plan and any battery cutoffs in FeederScope.',
+        )}
+      </p>
+      <details>
+        <summary>
+          {t('逐时上限', 'Hourly limits')}
+          {rows && t('与本方案购电量', ' and imports')} · kW
+        </summary>
+        <div>
+          {caps.map((cap, h) => (
+            <span key={h} title={String(cap)}>
+              {String(h).padStart(2, '0')}:00　{short(cap, 4)}
+              {rows && ' / ' + short(rows[h].grid, 4)}
+            </span>
+          ))}
+        </div>
+      </details>
+      {clear && (
+        <button type="button" className="text" onClick={clear}>
+          {t('解除限额并重算', 'Remove limits and solve')}
+        </button>
+      )}
+    </div>
+  )
+}
 export function Imports(p: EditProps & { incoming: Dataset | null }) {
   const { incoming, t, study, close, fail, commit } = p
   const [dataset, set] = useState<Dataset | null>(incoming)
+  useEffect(() => {
+    if (incoming) set(incoming)
+  }, [incoming])
   const [preserve, keep] = useState(false)
   const [pasting, paste] = useState(false)
   const file = useRef<HTMLInputElement>(null)
@@ -266,15 +336,18 @@ export function Imports(p: EditProps & { incoming: Dataset | null }) {
       ? { ...study, scenario: dataset.study.scenario }
       : dataset.study
     : null
+  const removesLimits = !!(next && study.importCaps && !next.importCaps)
   return (
     <Modal
       title={
         next
           ? lab
             ? t('预览 EnergyStorageLab 场景', 'Review EnergyStorageLab profile')
-            : next.packReplay || incoming?.source === 'native'
-              ? t('预览 PackReplay 调度条件', 'Review PackReplay inputs')
-              : t('预览数据', 'Review inputs')
+            : dataset?.sender === 'scope' || (next.importCaps && !dataset?.sender)
+              ? t('预览 FeederScope 调度条件', 'Review FeederScope inputs')
+              : next.packReplay || incoming?.source === 'native'
+                ? t('预览 PackReplay 调度条件', 'Review PackReplay inputs')
+                : t('预览数据', 'Review inputs')
           : t('导入实验', 'Import study')
       }
       close={close}
@@ -386,7 +459,16 @@ export function Imports(p: EditProps & { incoming: Dataset | null }) {
                   )}
                 </label>
               )}
+              {removesLimits && (
+                <p className="note">
+                  {t(
+                    '这份输入没有园区净购电上限。确认应用将解除当前 24 个上限，可用“撤销”恢复原实验和上限。',
+                    'This input has no site import ceilings. Applying it removes the current 24 limits. Undo restores the study and its limits.',
+                  )}
+                </p>
+              )}
               <Review s={next} t={t} />
+              {next.importCaps && <ImportLimits caps={next.importCaps} t={t} />}
               {next.packReplay && (
                 <p className="note">
                   {next.packReplay.pack.inferred &&
@@ -457,7 +539,11 @@ export function Imports(p: EditProps & { incoming: Dataset | null }) {
         <ActionBar
           p={p}
           disabled={!next}
-          label={t('确认应用', 'Apply profile')}
+          label={
+            removesLimits
+              ? t('应用并解除限额', 'Apply without limits')
+              : t('确认应用', 'Apply profile')
+          }
           extra={
             next && !incoming ? (
               <button
@@ -581,6 +667,8 @@ export function Sync(p: EditProps & { warning?: string }) {
                 'The lab re-optimizes for cost. Emissions or blended results may differ.',
               )}{' '}
           {t('不传任务名称与碳参数。', 'Names and grid factors stay here.')}
+          {study.importCaps &&
+            t(' 实验室不执行净购电上限。', ' The lab does not enforce import ceilings.')}
         </div>
         {!direct && (
           <p className="hint">

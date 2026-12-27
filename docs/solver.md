@@ -80,13 +80,21 @@ Fₜ₊₁(y) = min { Fₜ(x) + Gₜ(u) | x + u = y }
 
 [储能引擎](../src/core/eslab/engine.ts)按斜率从低到高合并两条分段线性曲线，再截取可用库存范围。如果先用了高斜率段而低斜率段还有余量，互换等长的一段即可降低目标。合并时记住动作来源，末端取 F₂₄(0) 对应的可行计划。这个方法保留连续电量，不需要指定 SOC 网格。
 
+## 园区表计上限与必要放电
+
+WattShift 1.2 支持 `importCaps`。设某小时需求扣除光伏后的正部为 D，余光为 S，电池功率上限为 P，园区净购电上限为 C。充电先用余光。当 D 小于 C 时，电网充电最多为 `min(P − min(P,S), C − D)`。当 D 超过 C 时，交流侧必须放出至少 `D − C` kW。这个量如果超出 P 或前一时段能达到的最大可放电库存，就淘汰该开工组合。
+
+实现先按边际成本从低到高取足必要库存，其余库存仍只在有收益时放出。只有超出必要值的放电才可推迟到以后。必要放电与可推迟放电分开记录，避免稍后高价时段把已经履行的供电约束抵消。余下分段仍按斜率排序并用可用容量截断，保留日末回到最低 SOC 的要求。
+
+仅联合方案、条件开工扫描和前沿执行该限制。三个未限额对照可超限。受端表计没有计算线路损耗或各组电池的实际中断，请将新计划再送回相应实验核对。
+
 ## 如何读结果
 
 - [`validateStudy(study)`](../src/core/planner.ts) 检查输入格式与范围。一天 24 条记录、1–4 个作业、并行上限 1–4。非空作业 ID 必须唯一，名称 1–40 个 Unicode 码点且不能全为空白。
 - 每个作业满足 `0 ≤ earliest < earliest + duration ≤ deadline ≤ 24`，时间均为整数小时。缺省或为 `null` 的 `fixed` 表示可移时。合法固定时刻只占一种选择，0 表示午夜。作业功率大于 0 且不超过 1,000,000 kW。
 - 基础负荷和光伏各为 0–5,000,000 kW，电价与单位折旧各为 0–1,000 元/kWh。容量 0–10,000 kWh，交流功率上限 0–5,000 kW，往返效率在 `[1e-8, 1]`，SOC 上下限在 [0, 1] 且有序。每小时排放因子 0–10 kg CO₂e/kWh，碳价 0–1,000,000 元/t CO₂e。数值均须有限，网页可设更窄的教学范围。
 - 往返效率下限与编辑器中的 0.000001% 对应。该数值边界防止极小的效率导致电量换算失真。停用电池可将容量或功率设为 0。详见[文件格式与命令行](formats.md)。
-- `solve(study)` 以输入作业顺序枚举。某小时并行名额已满就跳过冲突的分支。`combinations` 为并行筛选前数量，`feasible` 为筛选后数量。第 24,001 个可行组合触发 `limit`，无可行组合触发 `parallel`，输入无效触发 `invalid`。可读 `PlannerError.code` 判断原因。
+- `solve(study)` 以输入作业顺序枚举。某小时并行名额已满就跳过冲突的分支。`combinations` 为并行筛选前数量，`feasible` 为同时满足并行与净购电限制的排程数。第 24,001 个满足并行条件的组合触发 `limit`。并行无解触发 `parallel`，限额无解触发 `network`，输入无效触发 `invalid`。可读 `PlannerError.code` 判断原因。
 - `byStart[i][h]` 表示固定第 i 个作业在 h 点开工后，**其他作业与电池重新优化**的最佳摘要。每行有 24 格。超出窗口、与固定时刻不符，或其余任务无法满足并行限制时为 `null`。不同格的最佳结果不一定能拼成同一排程。
 - `evaluate(study, starts, storage = true)` 只检查和计算给定组合，允许在全搜索超限时使用。传 `false` 令电池闲置。用 `evaluate(study, candidate.starts)` 可从条件最优或前沿摘要恢复逐时账本。每行 `load` 已含作业，`jobLoad` 单列作业部分。
 
@@ -112,4 +120,6 @@ Run the commands above with Node.js 24+. The default studio has 810 placements b
 
 The four plans combine fixed or optimized timing with idle or optimized storage. The planner minimizes money including wear, imported electricity emissions in kg CO₂e, or money plus carbon priced per tonne. All ledgers use the original tariffs and wear. The battery starts and ends at its minimum SOC, never exports and uses symmetric one-way efficiency. The model assumes a known day, constant job power and no interruptions. Grid factors cover operational imports only. Peak demand is reported separately.
 
-`solve` finds the best plan under each feasible job start, reoptimizing the other jobs. A null entry indicates an impossible placement. Search stops with a `limit` error above 24,000 feasible placements. `evaluate` checks just one start vector. Tied scores keep the earliest vector. The cost–emissions frontier includes nondominated points among the selected objective's dispatches only. A tied cost winner can have higher emissions than another placement at the same cost. The [tests](../tests/planner.test.mjs) check ledgers, boundaries and conditional optima against a small independent discrete model.
+Optional `importCaps` limit site imports in the joint plan. Each hour reserves the discharge needed above the import ceiling, then prices additional actions as usual. Only discretionary discharge can be deferred. Grid charging uses the remaining import allowance after serving net demand. If no placement meets all ceilings the planner reports `network`. The three comparison plans remain unconstrained.
+
+`solve` finds the best plan under each feasible job start, reoptimizing the other jobs. A null entry indicates an impossible placement. Search stops with a `limit` error above 24,000 concurrency-compatible placements before battery optimization. `evaluate` checks just one start vector. Tied scores keep the earliest vector. The cost–emissions frontier includes nondominated points among the selected objective's dispatches only. A tied cost winner can have higher emissions than another placement at the same cost. The [tests](../tests/planner.test.mjs) check ledgers, boundaries and conditional optima against a small independent discrete model.

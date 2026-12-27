@@ -87,6 +87,11 @@ export const compareTo = (ref: number, v: number, t: T) => {
 }
 export function userMessage(e: unknown, t: T) {
   const code = (e as { code?: string })?.code
+  if (code === 'network')
+    return t(
+      '没有排程能满足全部净购电上限。请核对基础负荷、任务窗口、储能及线路条件。原方案已保留。',
+      'No schedule meets every import ceiling. Check load, job windows, storage and feeder limits. Your previous plan is unchanged.',
+    )
   if (code === 'parallel')
     return t(
       '当前并发上限下排不下所有任务。请错开固定时段、放宽窗口或提高并发上限。',

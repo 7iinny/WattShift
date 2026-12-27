@@ -1,8 +1,20 @@
-// Shared by the three independently buildable sites. No payload, channel key or
+// Shared by four independently buildable sites. No payload, channel key or
 // project path is taken from a query string, a hash, local storage or a referrer.
-type Site = 'lab' | 'wattshift' | 'replay'
-const routes = { lab: '/EnergyStorageLab/', wattshift: '/WattShift/', replay: '/PackReplay/' }
-const channel = 'PackReplay/1'
+type Site = 'lab' | 'wattshift' | 'replay' | 'scope'
+const routes = {
+  lab: '/EnergyStorageLab/',
+  wattshift: '/WattShift/',
+  replay: '/PackReplay/',
+  scope: '/FeederScope/',
+}
+const legacy = 'PackReplay/1'
+const scoped = 'FeederScope/1'
+// A pre-FeederScope receiver must not silently drop ceilings during a replan.
+function protocol(from: Site, to: Site, payload: unknown) {
+  if (from === 'scope' || to === 'scope') return scoped
+  const value = payload as { importCaps?: unknown; study?: { importCaps?: unknown } } | null
+  return value?.importCaps !== undefined || value?.study?.importCaps !== undefined ? scoped : legacy
+}
 const timeout = 25_000
 const opened = new WeakSet<Window>()
 
@@ -33,7 +45,8 @@ export function isHosted(site: Site): boolean {
 
 export function openSite(self: Site, target: Site): Window {
   if (!isHosted(self)) throw Error('offline')
-  const href = new URL(routes[target] + (target === 'lab' ? '#pack' : ''), window.location.origin)
+  const hash = target === 'lab' ? (self === 'scope' ? '#lab' : '#pack') : ''
+  const href = new URL(routes[target] + hash, window.location.origin)
   const peer = window.open(href.href, '_blank')
   if (!peer) throw Error('blocked')
   opened.add(peer)
@@ -43,9 +56,12 @@ export function openSite(self: Site, target: Site): Window {
 /** Called only by an explicit send action. A replan always goes to a new tab. */
 export async function transfer(self: Site, target: Site, payload: unknown): Promise<void> {
   if (!isHosted(self)) throw Error('offline')
+  const channel = protocol(self, target, payload)
   const opener: Window | null = window.opener
   const peer =
-    target === 'replay' && opener && atSite(opener, target) ? opener : openSite(self, target)
+    (target === 'replay' || target === 'scope') && opener && atSite(opener, target)
+      ? opener
+      : openSite(self, target)
   return new Promise<void>((resolve, reject) => {
     let port: MessagePort | undefined
     let sent = false
@@ -100,7 +116,7 @@ export async function transfer(self: Site, target: Site, payload: unknown): Prom
 
 /** Only the actual opener or a tab created by this document may offer a port. */
 export function listen(
-  self: 'replay' | 'wattshift',
+  self: 'replay' | 'wattshift' | 'scope',
   accept: (from: Site, value: unknown) => void,
 ): () => void {
   if (!isHosted(self)) return () => {}
@@ -108,15 +124,21 @@ export function listen(
   function handshake(event: MessageEvent) {
     if (
       !event.data ||
-      event.data.channel !== channel ||
+      (event.data.channel !== legacy && event.data.channel !== scoped) ||
       event.data.to !== self ||
       event.origin !== window.location.origin ||
       event.ports.length !== 1
     )
       return
     const from: unknown = event.data.from
-    if (from !== 'lab' && from !== 'wattshift' && from !== 'replay') return
-    if (self === 'wattshift' ? from !== 'replay' : from === 'replay') return
+    if (from !== 'lab' && from !== 'wattshift' && from !== 'replay' && from !== 'scope') return
+    if (
+      from === self ||
+      (self === 'wattshift' && from !== 'replay' && from !== 'scope') ||
+      (self === 'replay' && from !== 'lab' && from !== 'wattshift')
+    )
+      return
+    if ((from === 'scope' || self === 'scope') && event.data.channel !== scoped) return
     const peer = event.source as Window | null
     if (
       !peer ||
@@ -136,7 +158,9 @@ export function listen(
     pending.add(stop)
     port.onmessage = ({ data }) => {
       try {
-        if (!atSite(peer, from) || !isHosted(self)) return
+        if (!atSite(peer, from) || !isHosted(self) || (peer !== window.opener && !opened.has(peer)))
+          return
+        if (protocol(from, self, data) !== event.data.channel) throw Error('protocol')
         accept(from, data)
         port.postMessage('accepted')
       } catch {

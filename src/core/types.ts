@@ -22,6 +22,8 @@ export interface Study {
   carbonPrice: number
   /** Original group settings survive a replan, but never affect the solver. */
   packReplay?: ReplayContext
+  /** Hourly AC import ceilings at the site meter, before feeder losses (kW). */
+  importCaps?: number[]
 }
 
 export interface Candidate {
@@ -37,6 +39,8 @@ export interface Candidate {
 }
 
 export interface Plan extends Candidate {
+  /** Present in a limited study. Unconstrained comparisons are marked false. */
+  importCapsApplied?: boolean
   simulation: Simulation
   /** Total flexible demand, hourly kW. */
   jobLoad: number[]
@@ -45,7 +49,7 @@ export interface Plan extends Candidate {
 export type PlanKey = 'immediate' | 'shift' | 'battery' | 'joint'
 export interface Solution {
   plans: Record<PlanKey, Plan>
-  /** Number of combinations before and after concurrency constraints. */
+  /** Number of combinations before and after concurrency and joint import constraints. */
   combinations: number
   feasible: number
   /** [job index][0..23] best conditional plan, null for an infeasible start. */

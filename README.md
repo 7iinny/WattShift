@@ -47,6 +47,14 @@ WattShift 是一个可以拖动任务、核对每小时能量账、用 Python �
 
 若要检查各串联组能否执行联合计划，选 **导出 → 发送到 PackReplay**。在 [PackReplay](https://7iinny.github.io/PackReplay/) 调整组容量后，可把修正的调度上限交回本页重排。在线传输会替换任务名与编号。离线交接使用 **完整计算结果** JSON。[三站操作说明](https://github.com/7iinny/PackReplay/blob/main/docs/interop.md)
 
+## 从计划到配电线路
+
+在 **导出 → 发送到 FeederScope** 发送联合计划，或把 **完整计算结果** JSON 导入 [FeederScope](https://7iinny.github.io/FeederScope/)。在线发送使用编号任务，下载文件保留自定义名称。接收方先显示预览。
+
+从 FeederScope 回传时，WattShift 1.2 起支持输入 `importCaps`，按 0 至 23 点给出 24 个非负的园区表计净购电上限，单位 kW。联合优化限制每小时的电网充电余量，并在净负荷过大时保留必要的放电。可行数、开工扫描与前沿只计满足上限的排程。另三组仍为未限额对照，可能超限。没有联合可行解时保留原实验。页面上可查看逐时限额或解除限额重算。
+
+限额只约束园区净购电。重排后仍需在 FeederScope 核对潮流，有单组差异时还要在 PackReplay 复查实际中断。EnergyStorageLab 单任务复算不执行限额。含限额的输入、完整结果和回放存档使用 v2，需 WattShift 1.2 与 PackReplay 1.1 或更高版本。无限额的 v1 文件仍可导入。
+
 ## 本地运行与验收
 
 只想使用网页时，[下载单文件](https://github.com/7iinny/WattShift/releases/latest/download/WattShift.html) 后双击打开。包含样例、报告和复算代码的 [课堂包](docs/study-pack.md) 也可以完全离线使用。

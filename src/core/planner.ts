@@ -1,11 +1,11 @@
 import { dispatcher } from './dispatch.ts'
-import { validateScenario } from './eslab/engine.ts'
+import { ImportLimitError, validateScenario } from './eslab/engine.ts'
 import { validateTask } from './eslab/wattshift.ts'
 import type { Candidate, Job, Plan, Solution, Study } from './types.ts'
 
 export const MAX_COMBINATIONS = 24_000
 export const MIN_EFFICIENCY = 1e-8
-type Failure = 'invalid' | 'parallel' | 'limit'
+type Failure = 'invalid' | 'parallel' | 'limit' | 'network'
 
 export class PlannerError extends Error {
   readonly code: Failure
@@ -48,6 +48,11 @@ export function validateStudy(study: Study): void {
     invalid(err instanceof Error ? err.message : 'Invalid scenario')
   }
   const { scenario, intensity, jobs, parallel, objective, carbonPrice } = study
+  if (study.importCaps !== undefined) {
+    if (!Array.isArray(study.importCaps) || study.importCaps.length !== 24)
+      invalid('importCaps must contain 24 hourly ceilings')
+    for (let h = 0; h < 24; h++) range(study.importCaps[h], `importCaps[${h}]`, 1e9)
+  }
   if (!Array.isArray(intensity) || intensity.length !== 24) {
     invalid('intensity must contain 24 hourly values')
   }
@@ -183,27 +188,38 @@ export function solve(study: Study): Solution {
   validateStudy(study)
   const { combinations, feasible } = enumerate(study)
   const { plan, better } = dispatcher(study)
+  // Three comparisons retain their original unconstrained definitions.
+  // A feasible joint dispatch need not have a feasible immediate start.
+  const reference = study.importCaps ? dispatcher({ ...study, importCaps: undefined }).plan : plan
   const conditional = study.jobs.map(() => Array<Plan | null>(24).fill(null))
   const points: Candidate[] = []
-  const immediate = plan(feasible[0], false)
-  const battery = plan(feasible[0], true)
+  const immediate = reference(feasible[0], false)
+  const battery = reference(feasible[0], true)
   let shift = immediate
-  let joint = battery
+  let joint: Plan | undefined
   for (const starts of feasible) {
-    const idle = starts === feasible[0] ? immediate : plan(starts, false)
-    const enabled = starts === feasible[0] ? battery : plan(starts, true)
+    const idle = starts === feasible[0] ? immediate : reference(starts, false)
     if (better(idle, shift)) shift = idle
-    if (better(enabled, joint)) joint = enabled
+    let enabled: Plan
+    try {
+      enabled = !study.importCaps && starts === feasible[0] ? battery : plan(starts, true)
+    } catch (error) {
+      if (error instanceof ImportLimitError) continue
+      throw error
+    }
+    if (!joint || better(enabled, joint)) joint = enabled
     for (let i = 0; i < starts.length; i++) {
       const best = conditional[i][starts[i]]
       if (!best || better(enabled, best)) conditional[i][starts[i]] = enabled
     }
     points.push(brief(enabled))
   }
+  if (!joint) throw new PlannerError('network', 'No schedule satisfies all hourly import ceilings')
+  if (study.importCaps) for (const p of [immediate, shift, battery]) p.importCapsApplied = false
   return {
     plans: { immediate, shift, battery, joint },
     combinations,
-    feasible: feasible.length,
+    feasible: points.length,
     byStart: conditional.map((row) => row.map((item) => item && brief(item))),
     frontier: nondominated(points),
   }

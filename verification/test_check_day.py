@@ -82,6 +82,29 @@ class CheckDay(unittest.TestCase):
                 self.assertNotEqual(checked.returncode, 0)
                 self.assertIn("往返效率", checked.stderr)
 
+    def test_capped_result_requires_v2_and_joint_only_enforcement(self):
+        study = json.loads((ROOT / "examples" / "studio.json").read_bytes())
+        study.update(version=2, importCaps=[140] * 24)
+        data = json.loads(subprocess.check_output(
+            ["node", "scripts/solve.mjs", "-"], cwd=ROOT, timeout=30,
+            input=json.dumps(study).encode("utf-8"),
+        ))
+        self.assertEqual(data["version"], 2)
+        self.assertEqual(check(data).returncode, 0)
+        for path, edit in [
+            (("version",), 1),
+            (("study", "importCaps"), [0] * 24),
+            (("solution", "plans", "immediate", "importCapsApplied"), True),
+            (("solution", "plans", "joint", "importCapsApplied"), False),
+        ]:
+            with self.subTest(path=path):
+                changed = copy.deepcopy(data)
+                target = changed
+                for key in path[:-1]:
+                    target = target[key]
+                target[path[-1]] = edit
+                self.assertNotEqual(check(changed).returncode, 0)
+
     def test_input_instead_of_result(self):
         study = json.loads((ROOT / "examples" / "studio.json").read_bytes())
         result = check(study)

@@ -327,10 +327,15 @@ export function Compare(p: DashboardProps) {
           </a>
         </div>
         <p className="explain">
-          {t(
-            '四组使用同一批任务和边界条件，所有方案都遵守手动锁定。基准按任务顺序取最早可行组合。',
-            'All plans share jobs, constraints and locks. The baseline uses the first feasible schedule in job order.',
-          )}
+          {study.importCaps
+            ? t(
+                '四组使用同一批任务和手动锁定。仅联合优化受净购电上限约束，其余三组可超限。',
+                'All plans share jobs and locks. Only the joint plan enforces import caps. The other three may exceed them.',
+              )
+            : t(
+                '四组使用同一批任务和边界条件，所有方案都遵守手动锁定。基准按任务顺序取最早可行组合。',
+                'All plans share jobs, constraints and locks. The baseline uses the first feasible schedule in job order.',
+              )}
         </p>
         <div className="table-wrap">
           <table>
@@ -408,10 +413,15 @@ export function Compare(p: DashboardProps) {
             </b>{' '}
             · {t('购电排放变化', 'Emissions change')}{' '}
             <b>{sign(plans.joint.emissions - ref.emissions, 2)} kg</b>
-            {t(
-              '。移时会改变光伏余量和电池可用的价差。',
-              '. Shifting changes surplus PV and arbitrage opportunities.',
-            )}
+            {study.importCaps
+              ? t(
+                  '。差额也包含净购电限额的影响。',
+                  '. The difference also reflects the import ceilings.',
+                )
+              : t(
+                  '。移时会改变光伏余量和电池可用的价差。',
+                  '. Shifting changes surplus PV and arbitrage opportunities.',
+                )}
           </span>
         </p>
       </section>

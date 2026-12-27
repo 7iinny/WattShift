@@ -268,7 +268,12 @@ export function Weather(p: Props) {
             {errors.map((e) => e.factor * 100 + '%').join(', ')} ·{' '}
             {errors.every((e) => e.error === 'pv-limit')
               ? t('缩放后光伏超过输入上限。', 'PV exceeds the permitted input range.')
-              : t('检查场景参数。', 'Check the study inputs.')}
+              : errors.some((e) => e.error === 'network')
+                ? t(
+                    '至少一组固定开工结果不能满足净购电上限。',
+                    'At least one committed schedule cannot meet the import ceilings.',
+                  )
+                : t('检查场景参数。', 'Check the study inputs.')}
           </p>
         )}
         {mx === 0 && (

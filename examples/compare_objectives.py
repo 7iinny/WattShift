@@ -6,9 +6,9 @@ import math
 from pathlib import Path
 
 if __package__:
-    from .check_day import audit, number, require
+    from .check_day import audit, number, require, valid_result
 else:
-    from check_day import audit, number, require
+    from check_day import audit, number, require, valid_result
 
 
 MODES = ("cost", "carbon", "blended")
@@ -33,10 +33,8 @@ def compare(reports):
     """返回统一碳价和三组经账本复算的指标。仅比较收到的三个联合方案。"""
     runs = {}
     for i, data in enumerate(reports, 1):
-        require(isinstance(data, dict) and type(data.get("version")) is int
-                and data["version"] == 1 and isinstance(data.get("study"), dict)
-                and isinstance(data.get("solution"), dict),
-                f"第 {i} 份需要含 study 和 solution 的 v1 完整结果")
+        require(valid_result(data),
+                f"第 {i} 份需要含 study 和 solution 的 v1 或带净购电限额的 v2 完整结果")
         mode = data["study"].get("objective")
         require(mode in MODES, f"第 {i} 份 objective 未知")
         require(mode not in runs, f"重复的目标 {mode}，每个目标只需一份结果")

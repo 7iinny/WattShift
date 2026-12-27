@@ -26,6 +26,7 @@ export function dispatcher(study: Study) {
     const simulation = simulate(
       { hours: demand, battery: dispatchBattery },
       storage ? 'optimal' : 'baseline',
+      study.importCaps,
     )
 
     // Only the fresh simulation is repriced. Never treat kg or a carbon adder as a bill.
@@ -45,7 +46,16 @@ export function dispatcher(study: Study) {
     let score = cost
     if (objective === 'carbon') score = emissions
     if (objective === 'blended') score += (carbonPrice * emissions) / 1000
-    return { starts: starts.slice(), cost, emissions, score, peak, jobLoad, simulation }
+    return {
+      starts: starts.slice(),
+      cost,
+      emissions,
+      score,
+      peak,
+      jobLoad,
+      simulation,
+      ...(study.importCaps ? { importCapsApplied: true } : {}),
+    }
   }
 
   // Enumeration visits starts lexicographically. Keep the incumbent on a numerical tie.

@@ -41,6 +41,7 @@ export function scalePV(study: Study, factor: number): Study {
     scenario: { hours, battery: { ...study.scenario.battery } },
     jobs: study.jobs.map((job) => ({ ...job })),
     intensity: [...study.intensity],
+    ...(study.importCaps ? { importCaps: [...study.importCaps] } : {}),
   }
 }
 
